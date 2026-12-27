@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agent Quiz Educatif | Session</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .quiz-card { max-width: 700px; margin: 50px auto; border-radius: 15px; }
+        .option-btn { margin-bottom: 10px; text-align: left; transition: 0.3s; }
+        .feedback-area { display: none; margin-top: 20px; padding: 15px; border-radius: 10px; }
+        #loader { display: none; }
+        .badge-difficulty { font-size: 0.9em; padding: 8px 12px; }
+    </style>
+</head>
+<body class="bg-light">
+
+<div class="container">
+    <div class="card quiz-card shadow-sm">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">🧠 Agent Pédagogue</h5>
+            <span id="level-badge" class="badge bg-info text-dark badge-difficulty">Niveau : Analyse...</span>
+        </div>
+        
+        <div class="card-body">
+            <div id="loader" class="text-center my-4">
+                <div class="spinner-border text-primary" role="status"></div>
+                <p class="mt-2">L'agent génère une question adaptée à votre profil...</p>
+            </div>
+
+            <div id="quiz-content">
+                <h4 id="question-text" class="mb-4 text-center">Prêt à commencer l'évaluation ?</h4>
+                <div id="options-container" class="d-grid gap-2">
+                    </div>
+                <div class="text-center mt-4">
+                    <button id="start-btn" onclick="getNextQuestion()" class="btn btn-primary btn-lg">Lancer le Quiz</button>
+                </div>
+            </div>
+
+            <div id="feedback-area" class="feedback-area">
+                <strong id="feedback-title"></strong>
+                <p id="feedback-text" class="mb-0"></p>
+                <button onclick="getNextQuestion()" class="btn btn-outline-primary btn-sm mt-3">Question Suivante →</button>
+            </div>
+        </div>
+        
+        <div class="card-footer text-muted text-center">
+            Progression : <span id="score-count">0</span> point(s)
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentCorrectAnswer = "";
+    let score = 0;
+
+    async function getNextQuestion() {
+        // Reset UI
+        document.getElementById('quiz-content').style.display = 'none';
+        document.getElementById('feedback-area').style.display = 'none';
+        document.getElementById('loader').style.display = 'block';
+
+        try {
+            const response = await fetch('/get_question', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' }
+            });
+            const data = await response.json();
+
+            // Mettre à jour l'interface avec les données de l'agent
+            document.getElementById('question-text').innerText = data.question;
+            document.getElementById('level-badge').innerText = "Niveau : " + data.difficulty;
+            currentCorrectAnswer = data.reponse_correcte;
+
+            const optionsDiv = document.getElementById('options-container');
+            optionsDiv.innerHTML = "";
+            
+            data.options.forEach(option => {
+                const btn = document.createElement('button');
+                btn.className = "btn btn-outline-secondary option-btn";
+                btn.innerText = option;
+                btn.onclick = () => submitAnswer(option);
+                optionsDiv.appendChild(btn);
+            });
+
+            document.getElementById('loader').style.display = 'none';
+            document.getElementById('quiz-content').style.display = 'block';
+            document.getElementById('start-btn').style.display = 'none';
+
+        } catch (error) {
+            console.error("Erreur lors de la récupération de la question:", error);
+        }
+    }
+
+    async function submitAnswer(selectedAnswer) {
+        const response = await fetch('/submit_answer', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                user_id: "apprenant_01", // ID statique pour le test
+                answer: selectedAnswer,
+                correct_answer: currentCorrectAnswer
+            })
+        });
+
+        const result = await response.json();
+        
+        // Affichage du feedback immédiat
+        const feedbackArea = document.getElementById('feedback-area');
+        const feedbackTitle = document.getElementById('feedback-title');
+        const feedbackText = document.getElementById('feedback-text');
+
+        feedbackArea.style.display = 'block';
+        if (result.is_correct) {
+            feedbackArea.className = "feedback-area bg-success-subtle border border-success";
+            feedbackTitle.innerText = "✅ Correct !";
+            score++;
+            document.getElementById('score-count').innerText = score;
+        } else {
+            feedbackArea.className = "feedback-area bg-danger-subtle border border-danger";
+            feedbackTitle.innerText = "❌ Incorrect";
+        }
+        feedbackText.innerText = result.feedback;
+        
+        // Cacher les options pour forcer le passage à la suite
+        document.getElementById('options-container').innerHTML = "";
+    }
+</script>
+
+</body>
+</html>
